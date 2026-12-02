@@ -1,3 +1,6 @@
+const {emitToTenant}=require('../sockets/ledgerSocket');
+
+
 exports.processCharge = async (req, res) => {
   const { accountId, amount, type, description } = req.body;
   const conn = req.dbConnection;
@@ -47,13 +50,27 @@ exports.processCharge = async (req, res) => {
 
     // Cache successful response in Redis for 24h to serve safe retries
     await req.redis.set(`res:${req.redisLockKey}`, JSON.stringify(responsePayload), 'EX', 86400);
-
+// Inside processCharge try block (after session.commitTransaction()):
+emitToTenant(req.tenantId, 'ledger:committed', {
+  traceId: req.traceId,
+  idempotencyKey: req.idempotencyKey,
+  newBalanceCents: account.balance,
+  transaction: ledgerEntry
+});
     return res.status(201).json(responsePayload);
 
   } catch (error) {
     // Instant rollback on network drop, timeout, or constraint failure
     await session.abortTransaction();
     await req.redis.del(req.redisLockKey); // Release lock so client can retry failed attempt
+
+// Inside processCharge catch block (after session.abortTransaction()):
+emitToTenant(req.tenantId, 'ledger:rolled_back', {
+  traceId: req.traceId,
+  idempotencyKey: req.idempotencyKey,
+  reason: error.message,
+  rolledBackAt: new Date().toISOString()
+});
     return res.status(400).json({ status: 'ROLLED_BACK', error: error.message });
   } finally {
     session.endSession();
