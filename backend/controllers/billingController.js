@@ -38,7 +38,10 @@ exports.processCharge = async (req, res) => {
       amount: Math.abs(amount),
       metadata: { description }
     }], { session });
-
+    
+if (req.body.simulateNetworkDrop) {
+  throw new Error('SIMULATED_MID_FLIGHT_NETWORK_TIMEOUT');
+}
     // 4. Commit ACID transaction
     await session.commitTransaction();
 
