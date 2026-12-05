@@ -17,9 +17,12 @@ Object.keys(process.env).forEach((k) => {
 const http = require('http');
 const cors = require('cors');
 
+// Named exports (use curly braces):
 const { traceLogger } = require('./middlewares/traceLogger');
 const { initSocketServer } = require('./sockets/ledgerSocket');
 const { loginAndProvisionTenant } = require('./controllers/authController');
+
+// Default Router exports (NO curly braces):
 const billingRoutes = require('./routes/billingRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 
@@ -33,17 +36,16 @@ app.get('/', (req,res) => {
 // Initialize RS256-authenticated Socket.io server
 initSocketServer(server);
 
-// Global Middlewares
+// Middleware & Route mounting:
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
 app.use(express.json());
-app.use(traceLogger);
-// Public Auth Gateway Route
-app.post('/api/auth/login', loginAndProvisionTenant);
+app.use(traceLogger); // <-- Must be a function, not an object
+
 app.use('/api/users',userRouter)
 
-// Protected Multi-Tenant MVC Routes
-app.use('/api/billing', billingRoutes);
-app.use('/api/analytics', analyticsRoutes)
+app.post('/api/auth/login', loginAndProvisionTenant);
+app.use('/api/billing', billingRoutes);     // <-- Line ~42: billingRoutes must be a Router function
+app.use('/api/analytics', analyticsRoutes); // <-- analyticsRoutes must be a Router function
 
 router.post(
   '/charge',

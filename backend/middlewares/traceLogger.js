@@ -1,4 +1,4 @@
-const crypto = require('crypto');
+﻿const crypto = require('crypto');
 
 exports.traceLogger = (req, res, next) => {
   const traceId = req.headers['x-trace-id'] || crypto.randomUUID();
@@ -9,7 +9,7 @@ exports.traceLogger = (req, res, next) => {
 
   res.on('finish', () => {
     const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
-    const logEntry = {
+    console.log(JSON.stringify({
       timestamp: new Date().toISOString(),
       traceId,
       tenantHash: req.tenantId
@@ -19,9 +19,7 @@ exports.traceLogger = (req, res, next) => {
       route: req.originalUrl,
       statusCode: res.statusCode,
       latencyMs: durationMs.toFixed(2)
-    };
-    // Structured JSON output ready for Datadog / ELK / Loki
-    console.log(JSON.stringify(logEntry));
+    }));
   });
 
   next();
