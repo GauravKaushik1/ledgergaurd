@@ -1,13 +1,7 @@
-const express = require('express')
+const dotenv = require('dotenv');
+dotenv.config();
 
-const dotenv = require('dotenv')
-
-const userRouter = require('./router/user.Router.js')
-
-const app = express()
-
-dotenv.config()
-
+// Normalize escaped newlines in .env PEM public keys BEFORE importing middlewares
 Object.keys(process.env).forEach((k) => {
   if (k.startsWith('TENANT_PUBKEY_')) {
     process.env[k] = process.env[k].replace(/\\n/g, '\n');
@@ -15,51 +9,45 @@ Object.keys(process.env).forEach((k) => {
 });
 
 const http = require('http');
+const express = require('express');
 const cors = require('cors');
 
-// Named exports (use curly braces):
 const { traceLogger } = require('./middlewares/traceLogger');
 const { initSocketServer } = require('./sockets/ledgerSocket');
 const { loginAndProvisionTenant } = require('./controllers/authController');
 
-// Default Router exports (NO curly braces):
 const billingRoutes = require('./routes/billingRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const userRouter = require('./router/user.Router.js');
 
+const app = express();
 const server = http.createServer(app);
+const port = process.env.PORT || 5000;
 
-const port = process.env.PORT || 3000
-
-app.get('/', (req,res) => {
-    res.send('Hello World')
-})
-// Initialize RS256-authenticated Socket.io server
+// Initialize RS256-authenticated Socket.io server on the HTTP server
 initSocketServer(server);
 
-// Middleware & Route mounting:
+// Global Middlewares
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
 app.use(express.json());
-app.use(traceLogger); // <-- Must be a function, not an object
+app.use(traceLogger);
 
-app.use('/api/users',userRouter)
+// Healthcheck
+app.get('/', (req, res) => {
+  res.json({ service: 'LedgerGuard Zero-Knowledge Gateway', status: 'ONLINE' });
+});
 
+// Optional userRouter guard (mounts safely if exported properly)
+if (typeof userRouter === 'function') {
+  app.use('/api/users', userRouter);
+}
+
+// Auth + Multi-Tenant Protected Routes
 app.post('/api/auth/login', loginAndProvisionTenant);
-app.use('/api/billing', billingRoutes);     // <-- Line ~42: billingRoutes must be a Router function
-app.use('/api/analytics', analyticsRoutes); // <-- analyticsRoutes must be a Router function
+app.use('/api/billing', billingRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
-router.post(
-  '/charge',
-  verifyGatewayToken,       // 1. Verify RS256 JWT Identity
-  attachTenantDB,           // 2. Switch to Isolated MongoDB Cluster
-  verifyPayloadSignature,   // 3. Verify RSA-256 Payload Authenticity
-  acquireIdempotencyLock,   // 4. Acquire Redis Distributed Lock
-  billingController.processCharge // 5. Execute MongoDB ACID Transaction
-);
-
-
-
-
-
-app.listen(port, () => {
-    console.log(`Server is running on http://localhost:${port}`)
-})
+// IMPORTANT: Use server.listen (NOT app.listen) so Socket.io works!
+server.listen(port, () => {
+  console.log(`LedgerGuard Gateway + Socket.io running on http://localhost:${port}`);
+});

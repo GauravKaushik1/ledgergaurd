@@ -1,6 +1,6 @@
-exports.getUsageMetrics = async (req, res) => {
+﻿exports.getUsageMetrics = async (req, res) => {
   try {
-    const { scope = '7d' } = req.query; // '24h' | '7d' | '30d'
+    const { scope = '7d' } = req.query;
     const conn = req.dbConnection;
     const Ledger = conn.model('Ledger');
     const Account = conn.model('Account');
@@ -14,15 +14,9 @@ exports.getUsageMetrics = async (req, res) => {
 
     const selected = scopeMap[scope] || scopeMap['7d'];
 
-    // Run aggregation and account limit lookup in parallel on isolated tenant DB
     const [timeSeries, account] = await Promise.all([
       Ledger.aggregate([
-        {
-          $match: {
-            status: 'COMPLETED',
-            createdAt: { $gte: selected.start }
-          }
-        },
+        { $match: { status: 'COMPLETED', createdAt: { $gte: selected.start } } },
         {
           $group: {
             _id: {
@@ -36,12 +30,8 @@ exports.getUsageMetrics = async (req, res) => {
         {
           $group: {
             _id: '$_id.bucket',
-            debitCents: {
-              $sum: { $cond: [{ $eq: ['$_id.type', 'DEBIT'] }, '$totalCents', 0] }
-            },
-            creditCents: {
-              $sum: { $cond: [{ $eq: ['$_id.type', 'CREDIT'] }, '$totalCents', 0] }
-            },
+            debitCents: { $sum: { $cond: [{ $eq: ['$_id.type', 'DEBIT'] }, '$totalCents', 0] } },
+            creditCents: { $sum: { $cond: [{ $eq: ['$_id.type', 'CREDIT'] }, '$totalCents', 0] } },
             transactions: { $sum: '$txCount' }
           }
         },
@@ -51,7 +41,7 @@ exports.getUsageMetrics = async (req, res) => {
     ]);
 
     const totalExpenditureCents = timeSeries.reduce((acc, cur) => acc + cur.debitCents, 0);
-    const spendingLimitCents = 500000; // Example $5,000.00 enterprise quota
+    const spendingLimitCents = 500000;
 
     return res.status(200).json({
       tenantId: req.tenantId,
