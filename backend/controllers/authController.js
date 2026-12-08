@@ -4,60 +4,100 @@ const path = require('path');
 const { getTenantConnection } = require('../config/dbPool');
 
 const PRIVATE_KEY = fs.readFileSync(path.join(__dirname, '../config/keys/private.pem'), 'utf8');
+exports.registerTenant = async (req, res) => {
+  try {
+    // 1. Accept Email
+    const { companyName, password, email } = req.body; 
+    
+    if (!companyName || !password || !email) {
+      return res.status(400).json({ error: 'Company Name, Email, and Password are required' });
+    }
 
-const ALLOWED_TENANTS = {
-  company_alpha: {
-    name: 'Company Alpha Corp',
-    keyFile: 'alpha_private.pem'
-  },
-  company_beta: {
-    name: 'Company Beta Labs',
-    keyFile: 'beta_private.pem'
+    const tenantId = companyName.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + crypto.randomBytes(2).toString('hex');
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+    const { publicKey, privateKey } = generateTenantKeys();
+
+    const newTenant = await TenantRegistry.create({
+      tenantId,
+      organizationName: companyName,
+      email, // <--- Save Email
+      password: hashedPassword,
+      publicKey,
+      privateKey
+    });
+
+    return res.status(201).json({
+      message: 'Registered successfully',
+      tenantId: newTenant.tenantId,
+      organizationName: newTenant.organizationName
+    });
+
+  } catch (err) {
+    // Handle duplicate email error
+    if (err.code === 11000 && err.keyPattern.email) {
+      return res.status(400).json({ error: 'Email already registered' });
+    }
+    return res.status(500).json({ error: 'Registration failed', details: err.message });
   }
 };
 
+// --- LOGIN ---
 exports.loginAndProvisionTenant = async (req, res) => {
   try {
-    const { tenantId } = req.body;
-    const meta = ALLOWED_TENANTS[tenantId];
-    if (!meta) return res.status(400).json({ error: 'Unknown enterprise tenant ID' });
+    // Accept tenantId OR email
+    const { tenantId, email, password } = req.body; 
+    
+    if (!password) return res.status(400).json({ error: 'Password is required' });
 
-    // 1. Dynamically open isolated MongoDB cluster for this tenant
-    const conn = await getTenantConnection(tenantId);
+    // 1. Build Query: Lookup by Tenant ID if provided, otherwise by Email
+    const query = {};
+    if (tenantId) query.tenantId = tenantId.trim();
+    else if (email) query.email = email.trim();
+    else return res.status(400).json({ error: 'Tenant ID or Email is required' });
+
+    // 2. Lookup
+    const tenantRecord = await TenantRegistry.findOne(query);
+    if (!tenantRecord) {
+      return res.status(404).json({ error: 'Tenant/User not found.' });
+    }
+
+    // 3. Verify Password
+    const isMatch = await bcrypt.compare(password, tenantRecord.password);
+    if (!isMatch) return res.status(401).json({ error: 'Invalid Credentials' });
+
+    // 4. Provision DB (Standard Logic...)
+    const conn = await getTenantConnection(tenantRecord.tenantId);
     const Account = conn.model('Account');
 
-    // 2. Ensure default billing account exists inside isolated DB
     let account = await Account.findOne();
     if (!account) {
       account = await Account.create({
-        organizationName: meta.name,
-        balance: 250000, // $2,500.00 initial credit
+        organizationName: tenantRecord.organizationName,
+        balance: 250000,
         currency: 'USD'
       });
     }
 
-    // 3. Issue RS256 Asymmetric Gateway JWT
     const token = jwt.sign(
-      { tenantId, orgName: meta.name, accountId: account._id.toString() },
-      PRIVATE_KEY,
+      { tenantId: tenantRecord.tenantId, orgName: tenantRecord.organizationName, accountId: account._id.toString() },
+      GATEWAY_PRIVATE_KEY,
       { algorithm: 'RS256', expiresIn: '8h' }
     );
 
-    // 4. Demo helper: send client PKCS#8 private key so browser WebCrypto can sign payloads
-    const clientSigningKey = fs.readFileSync(
-      path.join(__dirname, `../config/keys/${meta.keyFile}`),
-      'utf8'
-    );
+    process.env[`TENANT_PUBKEY_${tenantRecord.tenantId.toUpperCase()}`] = tenantRecord.publicKey;
 
     return res.status(200).json({
       token,
-      tenantId,
-      orgName: meta.name,
+      tenantId: tenantRecord.tenantId,
+      orgName: tenantRecord.organizationName,
       accountId: account._id,
       balanceCents: account.balance,
-      clientSigningKey
+      clientSigningKey: tenantRecord.privateKey 
     });
+
   } catch (err) {
-    return res.status(500).json({ error: 'Tenant provisioning failed', details: err.message });
+    return res.status(500).json({ error: 'Login failed', details: err.message });
   }
 };
+

@@ -1,71 +1,79 @@
 import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
+import api from '../services/api';
 
 function RegistrationPage() {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  
   const [formData, setFormData] = useState({
+    companyName: '',
     email: '',
-    companyId:'',
-    password:'',
-    confirmPassword:''
+    password: '',
+    confirmPassword: ''
   });
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault(); // Prevents page reload on form submit
-    console.log('Registration submitted:', formData);
-    // Add your registration API call here
-    if(formData.password!==formData.confirmPassword)
-    {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if(formData.password !== formData.confirmPassword) {
+      alert("Passwords do not match!");
       return;
     }
 
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/register', { 
+        companyName: formData.companyName,
+        password: formData.password // Send Password to Backend
+      });
+      setResult(data);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Registration failed');
+    } finally {
+      setLoading(false);
+    }
   };
+
+  if (result) {
+    return (
+      <div className="login-wrapper">
+        <div className="login-form" style={{ textAlign: 'center', color: 'white' }}>
+          <h2 style={{ color: '#4ade80' }}>Registration Successful!</h2>
+          <div style={{ background: 'rgba(255,255,255,0.1)', padding: '15px', borderRadius: '8px', margin: '20px 0', textAlign: 'left' }}>
+            <div style={{ marginBottom: '10px' }}>Organization: <strong>{result.organizationName}</strong></div>
+            <div>Tenant ID: <code style={{ background: '#111', padding: '4px', borderRadius: '4px', color: '#fbbf24' }}>{result.tenantId}</code></div>
+          </div>
+          <button onClick={() => navigate('/')} style={{ width: '100%', padding: '12px', cursor: 'pointer' }}>Go to Login</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="login-wrapper">
       <form className="login-form" onSubmit={handleSubmit}>
-      <h2>LG - LedgerGaurd Register</h2>
-        Company ID
-        <input
-          type="text"
-          placeholder="Enter company id"
-          name="companyId"
-          value={formData.companyId}
-          onChange={handleChange}
-        />
+        <h2>LG - LedgerGuard Register</h2>
+        
+        Organization Name
+        <input type="text" placeholder="e.g. Acme Corp" name="companyName" value={formData.companyName} onChange={handleChange} required />
+
         Email
-        <input
-          type="email"
-          placeholder="Enter email"
-          name="email"
-          value={formData.email}
-          onChange={handleChange}
-        />
+        <input type="email" placeholder="Enter email" name="email" value={formData.email} onChange={handleChange} />
+
         Password
-        <input
-          type="password"
-          placeholder="Enter password"
-          name="password"
-          value={formData.password}
-          onChange={handleChange}
-        />
+        <input type="password" placeholder="Create password" name="password" value={formData.password} onChange={handleChange} required />
+
         Confirm Password
-        <input
-          type="password"
-          placeholder="Enter password"
-          name="confirm password"
-          value={formData.confirmPassword}
-          onChange={handleChange}
-        />
-      <button type="submit">Submit</button>
-      <NavLink to="/login">Already Registered? Login here </NavLink>
-    </form>
+        <input type="password" placeholder="Confirm password" name="confirmPassword" value={formData.confirmPassword} onChange={handleChange} required />
+
+        <button type="submit" disabled={loading}>{loading ? 'Registering...' : 'Register'}</button>
+        <NavLink to="/">Already Registered? Login here</NavLink>
+      </form>
     </div>
   );
 }

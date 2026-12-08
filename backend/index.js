@@ -32,6 +32,15 @@ app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
 app.use(express.json());
 app.use(traceLogger);
 
+// Add this near the top of server.js
+const mongoose = require('mongoose');
+
+// Connect to the Shared Admin DB (Metadata only)
+mongoose.connect(process.env.BASE_MONGO_URI + '/ledgerguard_admin')
+  .then(() => console.log('Connected to LedgerGuard Admin Registry'))
+  .catch(err => console.error('Admin DB Connection Error:', err));
+
+
 // Healthcheck
 app.get('/', (req, res) => {
   res.json({ service: 'LedgerGuard Zero-Knowledge Gateway', status: 'ONLINE' });
@@ -43,6 +52,7 @@ if (typeof userRouter === 'function') {
 }
 
 // Auth + Multi-Tenant Protected Routes
+app.post('/api/auth/register', registerTenant);
 app.post('/api/auth/login', loginAndProvisionTenant);
 app.use('/api/billing', billingRoutes);
 app.use('/api/analytics', analyticsRoutes);
