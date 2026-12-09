@@ -1,9 +1,23 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
 const { getTenantConnection } = require('../config/dbPool');
 
+const TenantRegistry = require('../models/TenantRegistry');
+
+
 const PRIVATE_KEY = fs.readFileSync(path.join(__dirname, '../config/keys/private.pem'), 'utf8');
+
+const generateTenantKeys = () => {
+  return crypto.generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
+  });
+};
+
 exports.registerTenant = async (req, res) => {
   try {
     // 1. Accept Email
@@ -97,6 +111,7 @@ exports.loginAndProvisionTenant = async (req, res) => {
     });
 
   } catch (err) {
+     console.error("Login Error Details:", err);
     return res.status(500).json({ error: 'Login failed', details: err.message });
   }
 };

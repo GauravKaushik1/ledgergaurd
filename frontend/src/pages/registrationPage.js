@@ -29,11 +29,15 @@ function RegistrationPage() {
     try {
       const { data } = await api.post('/auth/register', { 
         companyName: formData.companyName,
+        email: formData.email,
         password: formData.password // Send Password to Backend
       });
       setResult(data);
     } catch (err) {
-      alert(err.response?.data?.error || 'Registration failed');
+      // FIX: Show the detailed message from the backend (if available)
+      const errorMessage = err.response?.data?.error || 'Registration Request Failed';
+      const errorDetails = err.response?.data?.details || ''; // <--- Capture details
+      alert(`${errorMessage}\n${errorDetails}`);
     } finally {
       setLoading(false);
     }

@@ -1,3 +1,7 @@
+// 1. Force Google DNS (Must be the very first lines)
+const dns = require('dns');
+dns.setServers(['8.8.8.8', '8.8.4.4']);
+
 const dotenv = require('dotenv');
 dotenv.config();
 
@@ -14,7 +18,7 @@ const cors = require('cors');
 
 const { traceLogger } = require('./middlewares/traceLogger');
 const { initSocketServer } = require('./sockets/ledgerSocket');
-const { loginAndProvisionTenant } = require('./controllers/authController');
+const { loginAndProvisionTenant, registerTenant } = require('./controllers/authController');
 
 const billingRoutes = require('./routes/billingRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
@@ -36,10 +40,10 @@ app.use(traceLogger);
 const mongoose = require('mongoose');
 
 // Connect to the Shared Admin DB (Metadata only)
-mongoose.connect(process.env.BASE_MONGO_URI + '/ledgerguard_admin')
-  .then(() => console.log('Connected to LedgerGuard Admin Registry'))
-  .catch(err => console.error('Admin DB Connection Error:', err));
-
+// CORRECT:
+mongoose.connect(process.env.BASE_MONGO_URI,{
+  dbName: 'ledgerguard_admin'
+})
 
 // Healthcheck
 app.get('/', (req, res) => {

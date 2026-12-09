@@ -8,27 +8,37 @@ const connectionPool = new Map();
  * Dynamically boots or reuses an isolated MongoDB connection per tenant
  */
 const getTenantConnection = async (tenantId) => {
+  // 1. Return cached connection if active
   if (connectionPool.has(tenantId)) {
     const conn = connectionPool.get(tenantId);
     if (conn.readyState === 1) return conn;
   }
 
-  // Can map tenantId to completely separate cluster URIs via a secure vault/env
-  const tenantUri = process.env[`MONGO_URI_${tenantId.toUpperCase()}`] 
-    || `${process.env.BASE_MONGO_URI}/ledgerguard_${tenantId}?retryWrites=true&w=majority`;
+  // 2. Define the Isolated Database Name
+  const dbName = `ledgerguard_${tenantId}`;
 
-  const connection = await mongoose.createConnection(tenantUri, {
-    maxPoolSize: 10,
-    minPoolSize: 2,
-    serverSelectionTimeoutMS: 5000,
-  }).asPromise();
+  try {
+    // 3. Create Connection using 'dbName' option (Safe for Atlas URIs)
+    const connection = await mongoose.createConnection(process.env.BASE_MONGO_URI, {
+      dbName: dbName, // <--- FIX: Switch DB without breaking the URI string
+      maxPoolSize: 10,
+      minPoolSize: 2,
+      serverSelectionTimeoutMS: 5000,
+    }).asPromise();
 
-  // Register MVC Models strictly onto this isolated connection
-  connection.model('Account', AccountSchema);
-  connection.model('Ledger', LedgerSchema);
+    // 4. Attach Models to this specific connection
+    connection.model('Account', AccountSchema);
+    connection.model('Ledger', LedgerSchema);
 
-  connectionPool.set(tenantId, connection);
-  return connection;
+    // 5. Cache and Return
+    connectionPool.set(tenantId, connection);
+    console.log(`[Pool] Connected to isolated DB: ${dbName}`);
+    return connection;
+
+  } catch (err) {
+    console.error(`[Pool] Failed to connect to ${dbName}:`, err.message);
+    throw err;
+  }
 };
 
 module.exports = { getTenantConnection };
