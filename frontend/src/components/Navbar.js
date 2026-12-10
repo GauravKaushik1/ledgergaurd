@@ -1,7 +1,18 @@
 import React from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink,useNavigate } from 'react-router-dom'
 
 function Navbar() {
+
+  const navigate = useNavigate();
+let token = sessionStorage.getItem('lg_jwt');
+  const handleLogout = () => {
+
+    sessionStorage.removeItem('lg_jwt');
+
+    navigate('/');
+  };
+  
+
   return (
     <>
     <nav className='navbar'>
@@ -13,7 +24,11 @@ function Navbar() {
   <div className="navbar-links">
         <NavLink to='/about'>About</NavLink>
         <NavLink to='/contact'>Contact Us</NavLink>
-        <NavLink to='/login'>Login/SignUp</NavLink>
+        {!token ? (
+  <NavLink to="/login">Login/SignUp</NavLink>
+) : (
+  <button onClick={handleLogout}>Logout</button>
+)}
     </div>
     </nav>
     </>
