@@ -4,6 +4,8 @@ import './css/navbar.css';
 import './css/about.css';
 import './css/contact.css';
 
+import { useState } from 'react';
+
 import {BrowserRouter as Router,
   Routes,
   Route,
@@ -23,13 +25,35 @@ import About from './pages/About.js';
 import Contact from './pages/Contact.js';
 
 function App() {
+  // --- FIXED: Initialize Session State ---
+  const [session, setSession] = useState(null);
+
+  const handleLogout = () => {
+    sessionStorage.removeItem('lg_jwt');
+    setSession(null);
+  };
+
   return (
     <>
     <Router>
       <Navbar />
       
       <Routes>
-        <Route path="/" element={<LoginPage/>} />
+               <Route 
+          path="/" 
+          element={
+            !session ? (
+              // If not logged in, redirect to login page OR show login
+              <LoginPage onLogin={setSession} />
+            ) : (
+              <EnterpriseDashboard
+                accountId={session.accountId}
+                tenantId={session.tenantId}
+                privateKeyPem={session.clientSigningKey}
+              />
+            )
+          } 
+        />
         <Route path='/about' element={<About/>} />
         <Route path='/contact' element={<Contact/>} />
         <Route path="/register" element={<RegistrationPage/>} />

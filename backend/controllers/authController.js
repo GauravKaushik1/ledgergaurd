@@ -1,15 +1,16 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
+const bcrypt = require('bcryptjs');
+const TenantRegistry = require('../models/TenantRegistry');
 const { getTenantConnection } = require('../config/dbPool');
 
-const TenantRegistry = require('../models/TenantRegistry');
+// --- CRITICAL: LOAD THE GATEWAY KEY ---
+// This was missing, causing your ReferenceError
+const GATEWAY_PRIVATE_KEY = fs.readFileSync(path.join(__dirname, '../config/keys/private.pem'), 'utf8');
 
-
-const PRIVATE_KEY = fs.readFileSync(path.join(__dirname, '../config/keys/private.pem'), 'utf8');
-
+// Helper to generate keys for new tenants
 const generateTenantKeys = () => {
   return crypto.generateKeyPairSync('rsa', {
     modulusLength: 2048,
@@ -18,10 +19,10 @@ const generateTenantKeys = () => {
   });
 };
 
+// --- REGISTER ---
 exports.registerTenant = async (req, res) => {
   try {
-    // 1. Accept Email
-    const { companyName, password, email } = req.body; 
+    const { companyName, password, email } = req.body;
     
     if (!companyName || !password || !email) {
       return res.status(400).json({ error: 'Company Name, Email, and Password are required' });
@@ -35,22 +36,21 @@ exports.registerTenant = async (req, res) => {
     const newTenant = await TenantRegistry.create({
       tenantId,
       organizationName: companyName,
-      email, // <--- Save Email
+      email,
       password: hashedPassword,
       publicKey,
       privateKey
     });
 
     return res.status(201).json({
-      message: 'Registered successfully',
+      message: 'Tenant registered successfully',
       tenantId: newTenant.tenantId,
       organizationName: newTenant.organizationName
     });
 
   } catch (err) {
-    // Handle duplicate email error
-    if (err.code === 11000 && err.keyPattern.email) {
-      return res.status(400).json({ error: 'Email already registered' });
+    if (err.code === 11000) {
+      return res.status(400).json({ error: 'Tenant ID or Email already exists.' });
     }
     return res.status(500).json({ error: 'Registration failed', details: err.message });
   }
@@ -59,28 +59,26 @@ exports.registerTenant = async (req, res) => {
 // --- LOGIN ---
 exports.loginAndProvisionTenant = async (req, res) => {
   try {
-    // Accept tenantId OR email
-    const { tenantId, email, password } = req.body; 
+    const { tenantId, email, password } = req.body;
     
     if (!password) return res.status(400).json({ error: 'Password is required' });
 
-    // 1. Build Query: Lookup by Tenant ID if provided, otherwise by Email
+    // 1. Lookup
     const query = {};
     if (tenantId) query.tenantId = tenantId.trim();
     else if (email) query.email = email.trim();
     else return res.status(400).json({ error: 'Tenant ID or Email is required' });
 
-    // 2. Lookup
     const tenantRecord = await TenantRegistry.findOne(query);
     if (!tenantRecord) {
       return res.status(404).json({ error: 'Tenant/User not found.' });
     }
 
-    // 3. Verify Password
+    // 2. Verify Password
     const isMatch = await bcrypt.compare(password, tenantRecord.password);
     if (!isMatch) return res.status(401).json({ error: 'Invalid Credentials' });
 
-    // 4. Provision DB (Standard Logic...)
+    // 3. Provision DB
     const conn = await getTenantConnection(tenantRecord.tenantId);
     const Account = conn.model('Account');
 
@@ -93,6 +91,7 @@ exports.loginAndProvisionTenant = async (req, res) => {
       });
     }
 
+    // 4. Sign JWT using the key defined at the top
     const token = jwt.sign(
       { tenantId: tenantRecord.tenantId, orgName: tenantRecord.organizationName, accountId: account._id.toString() },
       GATEWAY_PRIVATE_KEY,
@@ -111,8 +110,7 @@ exports.loginAndProvisionTenant = async (req, res) => {
     });
 
   } catch (err) {
-     console.error("Login Error Details:", err);
+    console.error("Login Error Details:", err);
     return res.status(500).json({ error: 'Login failed', details: err.message });
   }
 };
-
