@@ -9,7 +9,7 @@ let token = sessionStorage.getItem('lg_jwt');
 
     sessionStorage.removeItem('lg_jwt');
 
-    navigate('/');
+    navigate('/login');
   };
   
 
