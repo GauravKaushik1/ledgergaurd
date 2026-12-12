@@ -23,7 +23,7 @@ import LedgerDashboard from './pages/LedgerDashboard';
 import Navbar from './components/Navbar.js';
 import About from './pages/About.js';
 import Contact from './pages/Contact.js';
-
+import AdminPanel from './pages/AdminPanel';
 function App() {
   // --- FIXED: Initialize Session State ---
   const [session, setSession] = useState(null);
@@ -58,6 +58,7 @@ function App() {
         <Route path='/contact' element={<Contact/>} />
         <Route path="/register" element={<RegistrationPage/>} />
         <Route path="/login" element={<LoginPage/>}/>
+        <Route path="/admin" element={<AdminPanel />} />
       </Routes>
     </Router>
     </>

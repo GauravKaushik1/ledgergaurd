@@ -23,6 +23,7 @@ const { loginAndProvisionTenant, registerTenant } = require('./controllers/authC
 const billingRoutes = require('./routes/billingRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const userRouter = require('./router/user.Router.js');
+const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -60,6 +61,7 @@ app.post('/api/auth/register', registerTenant);
 app.post('/api/auth/login', loginAndProvisionTenant);
 app.use('/api/billing', billingRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/admin', adminRoutes);
 
 // IMPORTANT: Use server.listen (NOT app.listen) so Socket.io works!
 server.listen(port, () => {

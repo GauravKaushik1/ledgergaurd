@@ -41,4 +41,28 @@ const getTenantConnection = async (tenantId) => {
   }
 };
 
-module.exports = { getTenantConnection };
+const getPoolStatus = () => {
+  const active = [];
+  for (const [tenantId, conn] of connectionPool.entries()) {
+    active.push({
+      tenantId,
+      dbName: conn.name,
+      readyState: conn.readyState === 1 ? 'CONNECTED' : 'DISCONNECTED'
+    });
+  }
+  return active;
+}
+
+
+const evictTenantConnection = async (tenantId) => {
+  if (connectionPool.has(tenantId)) {
+    const conn = connectionPool.get(tenantId);
+    await conn.close();
+    connectionPool.delete(tenantId);
+    return true;
+  }
+  return false;
+};
+
+
+module.exports = { getTenantConnection, getPoolStatus, evictTenantConnection };
