@@ -4,6 +4,7 @@ import UsageAnalyticsChart from '../components/UsageAnalyticsChart';
 import LedgerTable from '../components/LedgerTable'; // <--- New Component
 import { signBillingPayload } from '../utils/cryptoSigner';
 import api from '../services/api';
+import InvoiceMaker from '../components/InvoiceMaker';
 
 export default function EnterpriseDashboard({ accountId, tenantId, privateKeyPem }) {
   const [txState, setTxState] = useState({ status: 'IDLE', detail: null });
@@ -157,6 +158,7 @@ export default function EnterpriseDashboard({ accountId, tenantId, privateKeyPem
           
           <h3 style={{ marginTop: '2rem', marginBottom: '1rem' }}>Live Ledger Feed</h3>
           <LedgerTable transactions={ledgerHistory} />
+          <InvoiceMaker />
         </div>
 
         {/* RIGHT COLUMN: Action Panel */}

@@ -2,6 +2,9 @@ const mongoose = require('mongoose');
 const AccountSchema = require('../models/AccountSchema');
 const LedgerSchema = require('../models/LedgerSchema');
 
+const InvoiceSchema = require('../models/InvoiceSchema'); 
+
+
 const connectionPool = new Map();
 
 /**
@@ -29,6 +32,7 @@ const getTenantConnection = async (tenantId) => {
     // 4. Attach Models to this specific connection
     connection.model('Account', AccountSchema);
     connection.model('Ledger', LedgerSchema);
+connection.model('Invoice', InvoiceSchema);
 
     // 5. Cache and Return
     connectionPool.set(tenantId, connection);

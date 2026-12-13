@@ -61,6 +61,8 @@ app.post('/api/auth/register', registerTenant);
 app.post('/api/auth/login', loginAndProvisionTenant);
 app.use('/api/billing', billingRoutes);
 app.use('/api/analytics', analyticsRoutes);
+const invoiceRoutes = require('./routes/invoiceRoutes');
+app.use('/api/invoices', invoiceRoutes);
 app.use('/api/admin', adminRoutes);
 
 // IMPORTANT: Use server.listen (NOT app.listen) so Socket.io works!
